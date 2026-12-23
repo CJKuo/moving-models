@@ -11,20 +11,26 @@
   h1 { margin: 0 0 6px; font-size: 34px; line-height: 1.15; }
   main > p { margin: 0 0 36px; max-width: 34em; color: #b9d3da; }
   ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 28px 24px; margin: 0; padding: 0; list-style: none; }
-  a { display: block; color: inherit; text-decoration: none; }
+  h2 { margin: 12px 0 10px; font-size: 20px; line-height: 1.3; }
+  a { display: inline-block; margin: 0 6px 8px 0; padding: 10px 16px; border: 1px solid #8fb4bf; border-radius: 8px; color: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
+  a.main { background: #eef7f8; border-color: #eef7f8; color: #0b2f3d; }
   img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: #b9c6c9; }
-  a span { display: block; margin-top: 10px; font-size: 20px; font-weight: 600; }
-  a:hover span { text-decoration: underline; text-underline-offset: 4px; }
-  a:focus-visible { outline: 3px solid #8fd3e6; outline-offset: 6px; border-radius: 10px; }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  a:focus-visible { outline: 3px solid #8fd3e6; outline-offset: 3px; }
 </style>
 </head>
 <body>
 <main>
   <h1>AR models</h1>
-  <p>Each model appears above its engraved tag through a phone camera. Open one here to see it move without a tag.</p>
+  <p>Have the engraved tag? Open the camera on your phone and point it at the engraving. No tag? Watch the preview.</p>
   <ul>
-    <!-- One <li> per model. Copy this line to add another. -->
-    <li><a href="whale/?preview=1"><img src="whale/thumb.jpg" alt=""><span>Humpback whale</span></a></li>
+    <!-- One <li> per model. Copy the whole <li> to add another. -->
+    <li>
+      <img src="whale/thumb.jpg" alt="">
+      <h2>Humpback whale</h2>
+      <a class="main" href="whale/" aria-label="Open the camera for the humpback whale">Open the camera</a>
+      <a href="whale/?preview=1" aria-label="Watch the humpback whale preview">Watch the preview</a>
+    </li>
   </ul>
 </main>
 </body>

@@ -1,7 +1,7 @@
 // The base for every model's scene. The preview and the AR page both drive it,
 // so they always show the same animation.
 //
-// A model extends this and sets:   duration, stages, actionLabel
+// A model extends this and sets:   duration, stages, actionLabel (or actions)
 // and writes:                      animate(dt), canTrigger, trigger(), reset()
 //
 // Axes: X right, Y up along the tag, Z out of the tag toward the viewer. 1.0 = tag width.
@@ -28,6 +28,10 @@ export class Show {
     this.stages = [['Start', 0]];     // [name, start time], shown under the preview slider
     this.actionLabel = 'Play action';
   }
+
+  // Buttons in the preview. A model with several actions can set its own list.
+  get actions() { return this._actions || [{ label: this.actionLabel, ready: () => this.canTrigger, run: () => this.trigger() }]; }
+  set actions(list) { this._actions = list; }
 
   // --- a model replaces these ---
   animate(dt) {}

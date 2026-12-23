@@ -48,7 +48,7 @@ Edit the model's `config.js`. Every line says what it does. Check the result in 
 5. **Edit `config.js`** for wording and sizes, and the `<title>` in `index.html`.
 6. **Edit `animation.js`** for the movement. The template is a small working example. `whale/animation.js` is a full one.
 7. **Check it** at <http://localhost:8123/turtle/?preview=1>.
-8. **Add it to the gallery.** Put a picture named `thumb.jpg` in the folder, then copy the `<li>` line in the main `index.html` and change its name.
+8. **Add it to the gallery.** Put a picture named `thumb.jpg` in the folder, then copy the whole `<li>` block in the main `index.html` and change its name and links.
 
 ## After engraving a real tag
 

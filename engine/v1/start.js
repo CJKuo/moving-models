@@ -3,7 +3,7 @@
 const PAGE = /* html */`
 <div id="message" role="status">Loading…</div>
 <div id="panel" hidden>
-  <div id="row"><button id="pause">Pause</button><button id="action"></button><span id="clock"></span></div>
+  <div id="row"><button id="pause">Pause</button><span id="clock"></span></div>
   <input id="time" type="range" min="0" max="20" step="0.01" value="0" aria-label="Timeline">
   <div id="stages"></div>
 </div>

@@ -29,10 +29,12 @@ export default {
   ovalHalfWidth: 0.45,
   ovalHalfDepth: 0.30,
   drift: 0.022,          // gentle rise and fall
-  swimLaps: 0.5,         // laps between breaches. Must be 0.5, 1.5, 2.5 ...
+  swimLaps: 0.5,         // laps before the breach. Must be 0.5, 1.5, 2.5 ...
+  diveSwimLaps: 0.3,     // laps between the breach and the tail-up dive (0.1 to 0.4)
 
   // --- timeline ---
-  time: { appear: 2, swim: 11, charge: 2, breach: 2.75, splash: 2.25 },
+  time: { appear: 2, swim: 11, charge: 2, breach: 2.75, splash: 2.25,
+    surface: 4.2, tailUp: 3.2, away: 3.8 },      // the tail-up dive
 
   // --- the leap ---
   leapAngle: 64,         // nose-up angle when leaving the water (50 to 70)
@@ -48,6 +50,13 @@ export default {
   rollOn: 13,            // how much further it rolls after landing
   finFlare: 0.5,         // how far the fins are pushed open by the impact (0 to 1)
   plumeDelay: 0.5,       // seconds until the second, smaller plume
+
+  // --- coming up for air, then the tail-up dive ---
+  surfaceDepth: 0.04,    // how far the whale's center stays below the surface while it breathes
+  humpArch: 46,          // how far the back rounds as it starts down
+  diveAngle: 68,         // nose-down angle with the tail in the air
+  tailLift: 0.375,       // whale's center when the tail is highest. Higher = more tail showing
+  blowHeight: 0.8,       // strength of the breath
 
   // --- body motion ---
   tailBeat: 2.5,         // seconds per beat while cruising

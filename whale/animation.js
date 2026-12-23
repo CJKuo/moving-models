@@ -13,7 +13,12 @@ import S from './config.js';
 const T = S.time;
 const START = T.appear;                          // the loop jumps back to here
 const LEAP = T.appear + T.swim;                  // the dive begins
-const END = LEAP + T.charge + T.breach + T.splash;
+const LEAP_END = LEAP + T.charge + T.breach + T.splash;
+const DIVE = LEAP_END + S.diveSwimLaps * T.swim / S.swimLaps;   // it heads up for air
+const TAIL_UP = T.surface + 1.7;                                  // seconds into the dive when the tail is highest
+const STRAIGHT = 1.3;                                             // it keeps straight until the tail is under
+const DIVE_TIME = T.surface + T.tailUp + T.away;
+const END = DIVE + DIVE_TIME;
 const TAKEOFF = T.charge + 0.4 * T.breach / 3;          // center passes the surface going up
 const LAND = T.charge + 2.7 * T.breach / 3;             // ... and coming down
 const APEX = (TAKEOFF + LAND) / 2;
@@ -27,6 +32,7 @@ const LIFTOFF = RISE * S.hang / HALF;                        // upward speed at 
 const STAGES = [
   ['Appear', 0], ['Swim', START], ['Dive and charge', LEAP],
   ['Breach', LEAP + T.charge], ['Splash and return', LEAP + T.charge + T.breach],
+  ['Swim', LEAP_END], ['Up for air', DIVE], ['Tail-up dive', DIVE + T.surface], ['Return', DIVE + T.surface + T.tailUp],
 ];
 
 // ---------- the swim path (u = laps) ----------
@@ -65,12 +71,67 @@ const fast = S.tailBeat / S.chargeBeat;
 const rateCurve = curve([[0, 1], [0.8, fast], [TAKEOFF, fast], [TAKEOFF + 0.6, 0.8], [LAND, 0.8], [REJOIN, 1]]);
 const authored = r => smooth(0, 0.7, r) * (1 - smooth(REJOIN - 1, REJOIN, r));
 
+// ---------- pose curves for the tail-up dive (seconds after it heads up for air) ----------
+const airCurves = (() => {
+  const a = T.surface, F = TAIL_UP, D = DIVE_TIME, top = S.surfaceHeight - S.surfaceDepth, hump = S.humpArch * RAD;
+  return {
+    height: curve([[0, S.swimHeight], [a * 0.62, top], [a + 0.3, top + 0.012], [F - 0.4, S.tailLift + 0.045], [F, S.tailLift], [F + 0.45, S.tailLift - 0.015],
+      [F + 1.5, 0.2], [F + 2.6, 0.18], [D, S.swimHeight]]),
+    pitch: curve([[0, 0], [a * 0.3, 14], [a * 0.6, 10], [a * 0.8, 1], [a + 0.1, -6], [F - 0.5, -48], [F, -S.diveAngle], [F + 0.45, -S.diveAngle + 2],
+      [F + 1.5, -30], [F + 2.7, -4], [D - 0.8, 2], [D, 0]]),
+    arch: curve([[0, 0], [a * 0.6, 0.12], [a, -0.15], [a + 0.7, -hump], [F - 0.2, -hump * 0.45], [F + 0.4, 0.1], [F + 1.3, 1.0], [F + 2.3, 0.4], [D - 0.6, 0]]),
+    // the flukes trail as the tail comes up, then straighten
+    fluke: curve([[a + 0.3, 0], [F - 0.6, -0.55], [F + 0.1, 0.2], [F + 0.8, 0.3], [F + 1.8, 0]]),
+    swing: curve([[0, 1], [a * 0.5, 0.7], [a, 0.3], [a + 0.6, 0.1], [F + 0.8, 0.1], [F + 2.2, 1.15], [D, 1]]),
+    rate: curve([[0, 1], [a, 0.7], [F + 0.8, 0.7], [F + 2, 1.3], [D, 1]]),
+    spread: curve([[a, 0], [F, 0.25], [F + 1.5, 0]]),
+    weight: r => smooth(0, 0.9, r) * (1 - smooth(D - 1, D, r)),
+  };
+})();
+const beatRate = t => t < LEAP_END ? rateCurve(t - LEAP) : airCurves.rate(t - DIVE);
+
 // Tail-beat phase = running total of the beat rate, so a speed change never makes the tail jump.
 const STEP = 0.01, phaseTable = [0];
-for (let i = 0; i * STEP < END; i++) phaseTable.push(phaseTable[i] + TAU / S.tailBeat * rateCurve((i + 0.5) * STEP - LEAP) * STEP);
+for (let i = 0; i * STEP < END; i++) phaseTable.push(phaseTable[i] + TAU / S.tailBeat * beatRate((i + 0.5) * STEP) * STEP);
 export function phaseAt(t) {
   const x = clamp(t / STEP, 0, phaseTable.length - 1.001), i = Math.floor(x);
   return phaseTable[i] + (phaseTable[i + 1] - phaseTable[i]) * (x - i);
+}
+
+// The way back after the tail-up dive. It tries many curved routes through one halfway
+// point and keeps the one with the gentlest turns, so the whale never spins on the spot.
+// It normally rejoins the oval at lap `u`; if that needs a sharp turn it tries other spots.
+function routeHome(at, v0, heading, u) {
+  const total = DIVE_TIME - TAIL_UP - STRAIGHT, n = 16;
+  const ahead = [Math.cos(heading), Math.sin(heading)];
+  let best = null, least = Infinity;
+  for (const shift of [0, 0.25, 0.5, 0.75, 0.125, 0.375, 0.625, 0.875]) {
+    if (least < 1.4) break;
+    const [end, endV, endA] = swimState(u + shift);
+    for (const speed of [0.09, 0.15]) {
+    const v1 = ahead.map(x => x * speed), p1 = at.map((x, i) => x + (v0[i] + v1[i]) / 2 * STRAIGHT);
+    const straight = [0, 1].map(i => quintic(at[i], v0[i], 0, p1[i], v1[i], 0, STRAIGHT));
+    for (const share of [0.4, 0.55]) for (let a = 0; a < 12; a++) for (const reach of [0.35, 0.7, 1.05]) for (let h = 0; h < 12; h++) for (const pace of [0.16, 0.26]) {
+      const t1 = total * share, t2 = total - t1, A = a / 12 * TAU, H = h / 12 * TAU;
+      const mid = [Math.cos(A) * reach * S.ovalHalfWidth, Math.sin(A) * reach * S.ovalHalfDepth], mv = [Math.cos(H) * pace, Math.sin(H) * pace];
+      const legs = [[p1, v1, [0, 0], mid, mv, [0, 0], t1], [mid, mv, [0, 0], end, endV, endA, t2]]
+        .map(([p, v, c, q, w, d, T]) => [0, 1].map(i => quintic(p[i], v[i], c[i], q[i], w[i], d[i], T)));
+      let cost = 0;
+      for (let k = 0, last = null, lastV = null; k <= 2 * n && cost < least; k++) {
+        const leg = legs[k < n ? 0 : 1], T = k < n ? t1 : t2, t = (k < n ? k : k - n) / n * T, e = 1e-3;
+        const v = [0, 1].map(i => (leg[i](t + e) - leg[i](t - e)) / (2 * e)), size = Math.hypot(v[0], v[1]);
+        if (lastV) {
+          const turn = Math.abs(Math.atan2(lastV[0] * v[1] - lastV[1] * v[0], lastV[0] * v[0] + lastV[1] * v[1])) / (last / n);
+          cost = Math.max(cost, turn + Math.max(0, size - 0.3) * 8 + Math.max(0, 0.07 - size) * 20);
+        }
+        last = T; lastV = v;
+      }
+      if (cost < least) { least = cost; best = { straight, legs, t1, shift }; }
+    }
+    }
+  }
+  const route = (i, s) => s < STRAIGHT ? best.straight[i](s) : s < STRAIGHT + best.t1 ? best.legs[0][i](s - STRAIGHT) : best.legs[1][i](s - STRAIGHT - best.t1);
+  return [route, best.shift];
 }
 
 class Timeline {
@@ -110,18 +171,40 @@ class Timeline {
       if (r < LAND) return [off[0] + dir[0] * vf * f, off[1] + dir[1] * vf * f, zs + arc(f)];
       return [back[0](r - LAND), back[1](r - LAND), r < LAND + SLAP ? slap(r - LAND) : sink(r - LAND - SLAP)];
     };
+
+    // --- the tail-up dive: a slow left turn at the surface, then back to the oval
+    const uAir = u0 + S.diveSwimLaps, [ap, av, aa] = swimState(uAir);
+    const h0 = Math.atan2(av[1], av[0]);
+    // Turn until the whale faces away from the viewer (or toward them), so the flukes
+    // are seen flat rather than edge-on.
+    const turns = [105, -75, 285].map(d => { const x = (d * RAD - h0) % TAU; return x < 0 ? x + TAU : x; });
+    const bend = turns.sort((x, y) => Math.abs(x - 1.6) - Math.abs(y - 1.6))[0], bow = 0.34 / bend, h1 = h0 + bend;
+    const at = [ap[0] + bow * (Math.sin(h1) - Math.sin(h0)), ap[1] - bow * (Math.cos(h1) - Math.cos(h0))];
+    const slowly = [Math.cos(h1) * 0.05, Math.sin(h1) * 0.05];
+    const go = [0, 1].map(i => quintic(ap[i], av[i], aa[i], at[i], slowly[i], 0, TAIL_UP));
+    // `shift`: how far round the oval it rejoins, compared with where it started
+    const [home, shift] = routeHome(at, slowly, h1, u0 + 1);
+    this.shift = shift;
+    const [rp, rv] = swimState(u0 + 1 + shift);
+    this.air = r => {
+      const i = smooth(0, 1.2, r), o = smooth(DIVE_TIME - 1.2, DIVE_TIME, r), z = airCurves.height(r);
+      const s = r - TAIL_UP, xy = i => r < TAIL_UP ? go[i](r) : home(i, s);
+      return [xy(0), xy(1), z * i * (1 - o) + (ap[2] + av[2] * r) * (1 - i) + (rp[2] + rv[2] * (r - DIVE_TIME)) * o];
+    };
   }
 
-  lapAt(t) { return this.u0 + LAP_RATE * (t - START); }
+  lapAt(t) { return this.u0 + LAP_RATE * (t - (t < LEAP_END ? START : LEAP_END)); }
 
   // `looped`: true once the first run is over, so 'Appear' is no longer part of the path.
   position(t, looped) {
     if (t < 0) t = 0;
-    if (looped && t < START) t += END - START;
-    if (t >= END) t -= END - START;
+    if (looped && t < START) return this.before(t - START + DIVE_TIME);    // the end of the last loop
+    if (t >= END) return swim(this.u0 + this.shift + LAP_RATE * (t - END));
     if (t < START) return this.appear.map(f => f(t));
     if (t < LEAP) return swim(this.lapAt(t));
-    return this.leap(t - LEAP);
+    if (t < LEAP_END) return this.leap(t - LEAP);
+    if (t < DIVE) return swim(this.lapAt(t));
+    return this.air(t - DIVE);
   }
 
   velocity(t, looped) {
@@ -137,8 +220,20 @@ class Timeline {
     const w0 = 0.45, a = this.velocity(t - w0, looped), c = this.velocity(t + w0, looped);
     const yawRate = Math.atan2(a[0] * c[1] - a[1] * c[0], a[0] * c[0] + a[1] * c[1]) / (2 * w0);
 
-    const r = t - LEAP, w = authored(r);
     const pathPitch = Math.atan2(v[2], flat) * 0.8;
+    if (t >= DIVE) {
+      const r = t - DIVE, A = airCurves, w = A.weight(r);
+      return {
+        position: this.position(t, looped), velocity: v,
+        yaw: Math.atan2(v[1], v[0]),
+        pitch: pathPitch * (1 - w) + A.pitch(r) * RAD * w,
+        roll: 0.38 * Math.tanh(yawRate * 1.1) * (1 - 0.75 * w),
+        turn: 0.75 * Math.tanh(yawRate * 1.0) * (1 - 0.6 * w),
+        arch: A.arch(r), archEnds: A.arch(r - 0.13), fluke: A.fluke(r),
+        swing: A.swing(r), spread: A.spread(r), tuck: 0, scale: 1,
+      };
+    }
+    const r = t < LEAP_END ? t - LEAP : -1, w = authored(r);
     const grow = smooth(0, T.appear, t);
     return {
       position: this.position(t, looped), velocity: v,
@@ -148,6 +243,7 @@ class Timeline {
       turn: 0.75 * Math.tanh(yawRate * 1.0) * (1 - 0.6 * w),
       arch: archCurve(r),
       archEnds: archCurve(r - 0.13),       // head and tail follow a beat later
+      fluke: 0,
       swing: swingCurve(r),
       spread: spreadCurve(r) + S.finFlare * push(r - LAND, 0.24),
       tuck: tuckCurve(r) * (1 - 0.7 * push(r - LAND, 0.24)),
@@ -289,14 +385,14 @@ class Whale {
 
   // Shape the spine: a wave that grows toward the tail, plus arching and turning.
   bend(phase, pose) {
-    const { swing, arch, archEnds, turn } = pose;
+    const { swing, arch, archEnds, turn, fluke: flukeBend } = pose;
     const phi = i => {
       const x = X0 + i * DX, q = Math.min(1, Math.max(0, x + 0.5));
       const grow = 0.03 + S.tailSwing * Math.pow(sstep(0.1, 1.0, q), 1.25);
       const d = x - PIVOT_X, mid = 0.2 * Math.tanh(d / 0.2);
       const wave = grow * Math.sin(phase - 3.6 * q);
       const fluke = S.flukeSwing * sstep(0.76, 0.93, q) * Math.sin(phase - 3.6 * q - 1.15);
-      return (wave + fluke) * swing + arch * mid + archEnds * (d - mid);
+      return (wave + fluke) * swing + arch * mid + archEnds * (d - mid) + flukeBend * sstep(0.76, 0.93, q);
     };
     const P = this.spine, set = (i, x, y, z) => { P[i * 4] = x; P[i * 4 + 1] = y; P[i * 4 + 2] = z; };
     for (let i = 0; i < N; i++) { P[i * 4 + 3] = phi(i); this.side[i] = turn * (X0 + i * DX - PIVOT_X); }
@@ -354,7 +450,9 @@ class WhaleShow extends Show {
     super(S);
     this.whale = whale;
     this.timeline = new Timeline();
-    this.duration = END; this.stages = STAGES; this.actionLabel = 'Breach now';
+    this.duration = END; this.stages = STAGES; 
+    const ready = () => this.canTrigger;
+    this.actions = [{ label: 'Breach now', ready, run: () => this.act(LEAP) }, { label: 'Dive now', ready, run: () => this.act(DIVE) }];
     this.root.add(whale.shadow, whale.mesh);
     this._p = new THREE.Vector3();
     this.reset();
@@ -365,18 +463,23 @@ class WhaleShow extends Show {
     this.phaseOffset = 0; this.looped = false; this.carry = null;      // carry: see trigger()
     this.wasOut = null; this.hit = {}; this.plume = null;              // which body parts have splashed
     this.owed = 0; this.owedBubbles = 0; this.owedChurn = 0; this.nextRing = 0;
+    this.owedBlow = 0; this.owedDrips = 0; this.tailOut = false;
   }
 
-  get canTrigger() { return this.time >= START && this.time < LEAP; }
+  get canTrigger() { const t = this.time; return (t >= START && t < LEAP) || (t >= LEAP_END && t < DIVE); }
 
-  // Start a breach from wherever the whale is now. Returns false if it is busy.
-  trigger() {
+  // A tap on the screen breaches.
+  trigger() { return this.act(LEAP); }
+
+  // Start the breach (LEAP) or the tail-up dive (DIVE) from wherever the whale is now.
+  // Returns false if it is busy.
+  act(start) {
     if (!this.canTrigger) return false;
     const before = this.shapedPose();
     const phase = phaseAt(this.time) + this.phaseOffset, lap = this.timeline.lapAt(this.time);
-    this.timeline.setOffset((this.timeline.offset + lap - this.timeline.lapAt(LEAP)) % 1);
-    this.time = LEAP;
-    this.phaseOffset = phase - phaseAt(LEAP);
+    this.timeline.setOffset((this.timeline.offset + lap - (this.timeline.u0 + (start === LEAP ? S.swimLaps : S.diveSwimLaps))) % 1);
+    this.time = start;
+    this.phaseOffset = phase - phaseAt(start);
     // keep the current lean and curve, then ease into the dive's, so a tap never makes it jump
     this.carry = null;
     const after = this.shapedPose();
@@ -395,16 +498,71 @@ class WhaleShow extends Show {
   }
 
   animate(dt) {
-    if (this.time >= END) { this.time -= END - START; this.phaseOffset += phaseAt(END) - phaseAt(START); this.looped = true; }
+    if (this.time >= END) {
+      this.time -= END - START; this.phaseOffset += phaseAt(END) - phaseAt(START); this.looped = true;
+      this.timeline.before = this.timeline.air;
+      if (this.timeline.shift) this.timeline.setOffset((this.timeline.offset + this.timeline.shift) % 1);
+    }
     const pose = this.pose = this.shapedPose();
     this.whale.apply(pose, phaseAt(this.time) + this.phaseOffset, this.clock);
     this.water.uniforms.uShow.value = Math.min(1, this.time / S.time.appear);
     this.splash(dt, pose);
+    this.breathe(dt, pose);
+  }
+
+  // The breath, the wake at the surface, and water running off the raised tail.
+  breathe(dt, pose) {
+    const r = this.time - DIVE;
+    if (r < 0) { this.tailOut = false; return; }
+    const zs = S.surfaceHeight, p = this._p, w = this.whale, v = pose.velocity, d = this.drops, R = (a, b) => this.rand(a, b);
+
+    // the blow: a bushy cloud from the blowhole
+    const blow = r - T.surface * 0.56;
+    if (blow > 0 && blow < 0.6) {
+      this.owedBlow += dt * 150 * (1 - blow / 0.75);
+      for (; this.owedBlow >= 1; this.owedBlow--) {
+        w.point(0.2, 0, p);
+        const a = R(0, TAU), s = R(0, 0.1), up = S.blowHeight * R(0.55, 1);
+        d.add(R() < 0.72 ? 2 : 1, [p.x, p.y, Math.max(p.z, zs) + 0.01], [Math.cos(a) * s + v[0], Math.sin(a) * s + v[1], up],
+          0, R(1.1, 1.7));
+        const i = (d.cursor + d.n - 1) % d.n;
+        d.size[i] = d.look[i * 3 + 2] === 2 ? R(0.035, 0.075) : R(0.003, 0.007);
+      }
+    }
+
+    // small rings where the back breaks the surface
+    let top = -1, q = 0.5;
+    for (const x of [0.2, 0.35, 0.5, 0.65, 0.8, 0.92]) { w.point(x, 0, p); if (p.z > zs && p.z > top) { top = p.z; q = x; } }
+    if (top > 0 && this.clock > this.nextRing) {
+      w.point(q, 0, p);
+      this.water.ripple(p.x, p.y, this.clock, 0.09);
+      this.nextRing = this.clock + 0.9;
+    }
+
+    // the raised flukes pour water, then leave a ring as they slip under
+    const edge = side => p.set(w.spine[37 * 4] - 0.01, w.spine[37 * 4 + 1], w.spine[37 * 4 + 2] + side).applyMatrix4(w.mesh.matrix);
+    const out = edge(0).z > zs;
+    if (r > T.surface && out) {
+      this.owedDrips += dt * 85;
+      for (; this.owedDrips >= 1; this.owedDrips--) {
+        edge(R(-0.21, 0.21));
+        if (p.z > zs + 0.01) d.add(1, [p.x, p.y, p.z], [v[0] + R(-0.02, 0.02), v[1] + R(-0.02, 0.02), R(-0.12, 0)], R(0.003, 0.009), 1.5);
+      }
+    }
+    if (this.tailOut && !out && r > TAIL_UP) {
+      edge(0);
+      this.water.ripple(p.x, p.y, this.clock, 0.28);
+      for (let k = 0; k < 26; k++) {
+        const a = R(0, TAU), s = R(0.03, 0.16);
+        d.add(1, [p.x + Math.cos(a) * 0.06, p.y + Math.sin(a) * 0.06, zs + 0.004], [Math.cos(a) * s, Math.sin(a) * s, R(0.08, 0.3)], R(0.003, 0.010), 1.5);
+      }
+    }
+    this.tailOut = out;
   }
 
   splash(dt, pose) {
     const zs = S.surfaceHeight, p = this._p, w = this.whale, v = pose.velocity, d = this.drops, R = (a, b) => this.rand(a, b);
-    const leap = this.time >= LEAP;
+    const leap = this.time >= LEAP && this.time < LEAP_END;
 
     // which parts of the body are out of the water?
     const qs = [0.02, 0.2, 0.4, 0.6, 0.8, 0.95], out = qs.map(q => w.point(q, 0, p).z > zs);

@@ -25,8 +25,8 @@ export async function startPreview(config, loadAnimation, message) {
   message('');
 
   const $ = id => document.getElementById(id);
-  const slider = $('time'), pause = $('pause'), action = $('action');
-  $('panel').hidden = false; slider.max = show.duration; action.textContent = show.actionLabel;
+  const slider = $('time'), pause = $('pause');
+  $('panel').hidden = false; slider.max = show.duration;
   show.stages.forEach(([name, at], i) => {
     const s = document.createElement('span'); s.textContent = name;
     s.style.flex = (show.stages[i + 1]?.[1] ?? show.duration) - at; $('stages').append(s);
@@ -34,7 +34,13 @@ export async function startPreview(config, loadAnimation, message) {
   let playing = true;
   const setPlaying = on => { playing = on; pause.textContent = on ? 'Pause' : 'Play'; };
   pause.onclick = () => setPlaying(!playing);
-  action.onclick = () => { if (show.trigger()) setPlaying(true); };
+  const buttons = show.actions.map(a => {
+    const b = document.createElement('button');
+    b.className = 'action'; b.textContent = a.label;
+    b.onclick = () => { if (a.run()) setPlaying(true); };
+    $('clock').before(b);
+    return [b, a];
+  });
   slider.oninput = () => { setPlaying(false); show.seek(+slider.value); };
 
   const resize = () => {
@@ -47,7 +53,7 @@ export async function startPreview(config, loadAnimation, message) {
   const draw = () => {
     if (document.activeElement !== slider || playing) slider.value = show.time;
     $('clock').textContent = `${show.time.toFixed(1)} s · ${show.stages.filter(s => s[1] <= show.time).pop()[0]}`;
-    action.disabled = !show.canTrigger;
+    for (const [b, a] of buttons) b.disabled = !a.ready();
     controls.update(); renderer.render(scene, camera);
   };
   let last = performance.now();
