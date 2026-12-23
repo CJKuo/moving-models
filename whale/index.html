@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Humpback whale</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../engine/v1/page.css">
+</head>
+<body class="ar">
+<script type="module">
+  import { start } from '../engine/v1/start.js';
+  import config from './config.js';
+  start(config, () => import('./animation.js'));
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a targets.mind file</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0 auto; max-width: 34em; padding: 40px 20px; background: #f3f8f8; color: #10303c; font: 17px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 26px; line-height: 1.2; }
+  img { display: block; max-width: 100%; margin: 20px 0; }
+  a.button { display: inline-block; padding: 12px 22px; border-radius: 8px; background: #10465a; color: #fff; font-weight: 600; }
+  input { font: inherit; max-width: 100%; }
+</style>
+</head>
+<body>
+<h1>Make a targets.mind file</h1>
+<p>Choose the picture of the engraving. This makes the file the camera uses to recognize it. The picture stays on your computer.</p>
+<input id="file" type="file" accept="image/png,image/jpeg" aria-label="Picture of the engraving">
+<p id="status" role="status"></p>
+<div id="out"></div>
+<script type="module">
+  const status = document.getElementById('status'), out = document.getElementById('out'), input = document.getElementById('file');
+  input.onchange = async () => {
+    const file = input.files[0]; if (!file) return;
+    out.replaceChildren(); input.disabled = true; status.textContent = 'Working… this takes up to a minute.';
+    try {
+      const { a: Compiler } = await import('./vendor/controller-mGt1s8dJ.js');
+      const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = 1000; c.height = Math.round(1000 * img.naturalHeight / img.naturalWidth);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+      const compiler = new Compiler();
+      const [data] = await compiler.compileImageTargets([c], p => { status.textContent = `Working… ${Math.round(p)}%`; });
+      const points = data.matchingData[0].maximaPoints.length + data.matchingData[0].minimaPoints.length;
+      const link = document.createElement('a');
+      link.className = 'button'; link.download = 'targets.mind'; link.textContent = 'Download targets.mind';
+      link.href = URL.createObjectURL(new Blob([await compiler.exportData()]));
+      status.textContent = points > 150 ? `Done. Found ${points} points to track, which is plenty.`
+        : `Done, but it only found ${points} points to track. Tracking may be weak. Pictures with more detail and sharper contrast work better.`;
+      out.append(img, link);
+    } catch (e) { console.error(e); status.textContent = 'That picture could not be used. Try a PNG or JPG.'; }
+    input.disabled = false;
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Private working files: these stay on your computer and are never published.
+/whale-ar/
+/*.zip
+/.claude/
+.DS_Store
