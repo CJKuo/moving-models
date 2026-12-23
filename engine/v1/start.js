@@ -11,6 +11,7 @@ const PAGE = /* html */`
 <div id="start" class="screen" hidden><img alt=""><p id="start-line"></p><button id="start-button"></button></div>
 <div id="progress" class="screen" hidden role="status"><p id="progress-text"></p><progress id="bar" max="1" value="0"></progress></div>
 <div id="hint" hidden><i></i><span id="hint-text" role="status"></span></div>
+<div id="actions" hidden></div>
 <div id="problem" class="screen" hidden role="alert"><p id="problem-text"></p><button id="problem-button"></button></div>`;
 
 // config: the model's config.js.  loadAnimation: () => import('./animation.js')

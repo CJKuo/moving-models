@@ -25,6 +25,9 @@ body.ar { background: #0b2f3d; color: #eef7f8; }
 #start p { font-size: 26px; font-weight: 600; }
 .screen button { min-height: 52px; padding: 0 28px; font-size: 18px; border: 0; border-radius: 10px; background: #eef7f8; color: #0b2f3d; }
 #bar { width: min(260px, 70vw); height: 8px; accent-color: #8fd3e6; }
+#actions { position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; pointer-events: none; }
+#actions button { min-width: 116px; min-height: 52px; font-size: 18px; border: 2px solid #eef7f8; border-radius: 10px; background: rgba(11, 47, 61, .85); color: #eef7f8; pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#actions button[aria-pressed=true] { background: #eef7f8; color: #0b2f3d; }
 #hint { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; pointer-events: none; }
 #hint i { width: min(50vw, 60vh); margin-top: 16vh; aspect-ratio: 1.625; border: 2px dashed rgba(255, 255, 255, .85); border-radius: 12px; box-sizing: border-box; }
 #hint span { max-width: 80vw; padding: 10px 16px; border-radius: 10px; background: rgba(11, 47, 61, .85); font-size: 17px; text-align: center; }

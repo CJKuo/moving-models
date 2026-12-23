@@ -29,7 +29,7 @@ export class Show {
     this.actionLabel = 'Play action';
   }
 
-  // Buttons in the preview. A model with several actions can set its own list.
+  // Buttons in the camera view and the preview. A model with several actions can set its own list.
   get actions() { return this._actions || [{ label: this.actionLabel, ready: () => this.canTrigger, run: () => this.trigger() }]; }
   set actions(list) { this._actions = list; }
 

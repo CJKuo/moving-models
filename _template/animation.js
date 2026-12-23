@@ -22,7 +22,7 @@ class ModelShow extends Show {
 
     this.duration = END;
     this.stages = [['Appear', 0], ['Sail', START]];
-    this.actionLabel = 'Hop now';
+    this.actionLabel = 'Hop';
     this.reset();
   }
 

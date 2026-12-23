@@ -33,7 +33,7 @@ export function startAR(config, loadAnimation) {
   $('start').hidden = false;
 
   const problem = (text, retry = true) => {
-    $('start').hidden = true; $('hint').hidden = true; $('progress').hidden = true;
+    $('start').hidden = true; $('hint').hidden = true; $('progress').hidden = true; $('actions').hidden = true;
     $('problem-text').textContent = text; $('problem-button').textContent = TEXT.retry;
     $('problem-button').hidden = !retry; $('problem').hidden = false;
   };
@@ -105,6 +105,17 @@ async function run(show, MindARThree, target, stream, problem) {
   anchor.onTargetFound = () => { tracked = true; $('hint').hidden = true; };
   anchor.onTargetLost = () => { tracked = false; lostFor = 0; };
 
+  // One button per action. If the model is busy, the button stays lit and the action
+  // runs as soon as it can. Pressing a lit button cancels it.
+  let waiting = null;
+  const buttons = show.actions.map(action => {
+    const b = document.createElement('button');
+    b.textContent = action.label;
+    b.onclick = () => { waiting = waiting === action ? null : action; };
+    $('actions').append(b);
+    return [b, action];
+  });
+
   await mind.start();
   $('hint').hidden = false;
 
@@ -127,8 +138,11 @@ async function run(show, MindARThree, target, stream, problem) {
       }
     }
     stage.visible = alpha > 0;
+    $('actions').hidden = alpha <= 0;
+    for (const [b, action] of buttons) b.setAttribute('aria-pressed', waiting === action);
     canvas.style.opacity = alpha;
     if (alpha > 0) {                       // the timeline waits while the model is hidden
+      if (waiting?.ready() && waiting.run()) waiting = null;
       show.update(dt);
       show.setPixelHeight(canvas.height);
     }

@@ -452,7 +452,7 @@ class WhaleShow extends Show {
     this.timeline = new Timeline();
     this.duration = END; this.stages = STAGES; 
     const ready = () => this.canTrigger;
-    this.actions = [{ label: 'Breach now', ready, run: () => this.act(LEAP) }, { label: 'Dive now', ready, run: () => this.act(DIVE) }];
+    this.actions = [{ label: 'Breach', ready, run: () => this.act(LEAP) }, { label: 'Dive', ready, run: () => this.act(DIVE) }];
     this.root.add(whale.shadow, whale.mesh);
     this._p = new THREE.Vector3();
     this.reset();
