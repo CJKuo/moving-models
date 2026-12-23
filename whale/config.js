@@ -11,7 +11,7 @@ export default {
   // Wording. More lines you can replace are listed in engine/v1/defaults.js.
   text: {
     start: 'Tap to meet the whale',
-    hint: 'Point your camera at the whale engraving',
+    hint: 'Turn the tag over and point your camera at the whale',
     loading: 'Waking the whale…',
   },
 
